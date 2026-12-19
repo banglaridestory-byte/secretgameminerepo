@@ -1,7 +1,7 @@
-﻿from fastapi import FastAPI, HTTPException, Query
+﻿from pathlib import Path
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pathlib import Path
 from src.db import list_analyses, save_analysis
 from src.twelve_data import fetch_price, fetch_time_series
 
