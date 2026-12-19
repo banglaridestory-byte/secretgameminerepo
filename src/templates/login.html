@@ -1,0 +1,67 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in · SMC/ICT Trading Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="login-body">
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="brand-mark">
+        <div class="brand-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M3 17L9 11L13 15L21 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 7H21V14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <p class="brand-kicker">Institutional Analysis</p>
+          <h1 class="brand-title">SMC / ICT Trading Agent</h1>
+        </div>
+      </div>
+      <p class="login-sub">Sign in to run multi-timeframe market structure analysis powered by DeepSeek and live MCP market data.</p>
+
+      {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/login" class="login-form">
+        <label class="field">
+          <span>Username</span>
+          <input type="text" name="username" autocomplete="username" required placeholder="Enter username" />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" name="password" autocomplete="current-password" required placeholder="Enter password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+      </form>
+
+      <div class="login-foot">
+        <p>Credentials are managed in <code>.securelogins</code>.</p>
+      </div>
+    </div>
+    <div class="login-side">
+      <div class="login-side-inner">
+        <p class="side-tag">Capabilities</p>
+        <h2>Trade with structure, not noise.</h2>
+        <ul class="feature-list">
+          <li><span class="dot"></span><div><strong>Multi-timeframe SMC/ICT</strong><span>D1 · H4 · H1 · M15 alignment with BOS/CHoCH context</span></div></li>
+          <li><span class="dot"></span><div><strong>Actionable levels</strong><span>Entry zone, invalidation, SL and tiered TP targets</span></div></li>
+          <li><span class="dot"></span><div><strong>Live MCP data</strong><span>Connects to your local MCP endpoint for market context</span></div></li>
+          <li><span class="dot"></span><div><strong>Analysis history</strong><span>Every run saved locally for review and journaling</span></div></li>
+        </ul>
+        <div class="side-note">
+          <span class="note-label">Disclaimer</span>
+          <p>For educational and analytical purposes only. Not financial advice. Trade at your own risk.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

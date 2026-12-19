@@ -1,0 +1,16 @@
+Run it (Windows PowerShell)
+
+cd C:\Users\amiya\TraderAgent
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
+
+================================
+
+Then open: http://127.0.0.1:8000
+Login / user management
+
+=======================
+- Default login (in .securelogins): admin / admin123
+- Add/remove users by editing .securelogins (one per line): username:password (no restart needed)
