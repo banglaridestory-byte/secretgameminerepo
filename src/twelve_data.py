@@ -1,56 +1,121 @@
+import asyncio
 import time
+from datetime import datetime, timezone
 from typing import Any
 import httpx
-from src.config import settings
+
+from .config import TWELVE_DATA_API_KEY, TWELVE_DATA_BASE_URL, TWELVE_DATA_CACHE_TTL
 
 _CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
+SYMBOL_MAP = {
+    "XAUUSD": "XAU/USD",
+    "XAGUSD": "XAG/USD",
+    "BTCUSD": "BTC/USD",
+    "ETHUSD": "ETH/USD",
+    "EURUSD": "EUR/USD",
+    "GBPUSD": "GBP/USD",
+    "USDJPY": "USD/JPY",
+    "USDCHF": "USD/CHF",
+    "USDCAD": "USD/CAD",
+    "AUDUSD": "AUD/USD",
+    "NZDUSD": "NZD/USD",
+    "USDCNH": "USD/CNH",
+    "USDSEK": "USD/SEK",
+    "OILUSD": "WTI/USD",
+}
 
-async def fetch_time_series(
-    symbol: str,
-    interval: str | None = None,
-    outputsize: int = 50,
-) -> dict[str, Any]:
-    if not settings.TWELVE_DATA_API_KEY:
-        raise ValueError("TWELVE_DATA_API_KEY is not set")
 
-    tf = interval or settings.DEFAULT_INTERVAL
-    cache_key = f"{symbol.upper()}:{tf}:{outputsize}"
-    now = time.time()
+def normalize_symbol(symbol: str) -> str:
+    s = symbol.strip().upper()
+    if "/" in s:
+        return s
+    return SYMBOL_MAP.get(s, s)
 
-    if cache_key in _CACHE:
-        expires_at, payload = _CACHE[cache_key]
-        if now < expires_at:
-            return payload
 
+async def _fetch_series(client: httpx.AsyncClient, td_symbol: str, interval: str, outputsize: int) -> dict[str, Any]:
     params = {
-        "symbol": symbol.upper(),
-        "interval": tf,
+        "symbol": td_symbol,
+        "interval": interval,
         "outputsize": outputsize,
-        "apikey": settings.TWELVE_DATA_API_KEY,
+        "apikey": TWELVE_DATA_API_KEY,
     }
-
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get(f"{settings.TWELVE_DATA_BASE_URL}/time_series", params=params)
-        resp.raise_for_status()
-        data = resp.json()
-
+    resp = await client.get(f"{TWELVE_DATA_BASE_URL}/time_series", params=params)
+    resp.raise_for_status()
+    data = resp.json()
     if isinstance(data, dict) and data.get("status") == "error":
-        raise RuntimeError(data.get("message", "Twelve Data API error"))
-
-    _CACHE[cache_key] = (now + settings.CACHE_TTL_SECONDS, data)
+        raise RuntimeError(data.get("message", f"Twelve Data error for {interval}"))
     return data
 
 
-async def fetch_price(symbol: str) -> dict[str, Any]:
-    if not settings.TWELVE_DATA_API_KEY:
-        raise ValueError("TWELVE_DATA_API_KEY is not set")
+async def fetch_twelve_data_snapshot(symbol: str) -> dict[str, Any]:
+    fetched_at = datetime.now(timezone.utc).isoformat()
+    td_symbol = normalize_symbol(symbol)
 
-    params = {
-        "symbol": symbol.upper(),
-        "apikey": settings.TWELVE_DATA_API_KEY,
-    }
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(f"{settings.TWELVE_DATA_BASE_URL}/price", params=params)
-        resp.raise_for_status()
-        return resp.json()
+    if not TWELVE_DATA_API_KEY:
+        return {
+            "ok": False,
+            "provider": "twelve_data",
+            "symbol": symbol,
+            "td_symbol": td_symbol,
+            "fetched_at": fetched_at,
+            "tools": [],
+            "data": {},
+            "error": "TWELVE_DATA_API_KEY is not configured",
+            "note": "Running without live Twelve Data snapshot; LLM will note missing market data.",
+        }
+
+    cache_key = f"{td_symbol}:MTF"
+    now = time.time()
+    if cache_key in _CACHE:
+        exp, cached = _CACHE[cache_key]
+        if now < exp:
+            return cached
+
+    timeframes = [("D1", "1day", 40), ("H4", "4h", 50), ("H1", "1h", 60), ("M15", "15min", 60)]
+    data_map: dict[str, Any] = {}
+    errors: list[str] = []
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            tasks = [_fetch_series(client, td_symbol, tf_api, size) for _, tf_api, size in timeframes]
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        for (label, tf_api, _), res in zip(timeframes, results):
+            if isinstance(res, Exception):
+                errors.append(f"{label} ({tf_api}): {res}")
+            else:
+                candles = res.get("values") or []
+                data_map[label] = {
+                    "interval": tf_api,
+                    "meta": res.get("meta", {}),
+                    "latest": candles[0] if candles else None,
+                    "candles": candles[:25],
+                }
+
+        snapshot = {
+            "ok": len(data_map) > 0,
+            "provider": "twelve_data",
+            "symbol": symbol,
+            "td_symbol": td_symbol,
+            "fetched_at": fetched_at,
+            "tools": ["twelve_data.time_series.1day", "twelve_data.time_series.4h", "twelve_data.time_series.1h", "twelve_data.time_series.15min"],
+            "data": data_map,
+            "error": "; ".join(errors) if errors else None,
+            "note": "Live multi-timeframe OHLCV fetched from Twelve Data API.",
+        }
+        if snapshot["ok"]:
+            _CACHE[cache_key] = (now + TWELVE_DATA_CACHE_TTL, snapshot)
+        return snapshot
+    except Exception as exc:
+        return {
+            "ok": False,
+            "provider": "twelve_data",
+            "symbol": symbol,
+            "td_symbol": td_symbol,
+            "fetched_at": fetched_at,
+            "tools": [],
+            "data": {},
+            "error": str(exc),
+            "note": "Twelve Data fetch failed.",
+        }

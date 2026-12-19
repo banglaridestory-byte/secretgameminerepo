@@ -1,13 +1,13 @@
-﻿import secrets
+import secrets
 from typing import Optional
-from src.config import settings
+from .config import SECURE_LOGINS_ENV, SECURE_LOGINS_PATH
 
 
 def _parse_logins() -> dict[str, str]:
     users: dict[str, str] = {}
 
-    if settings.SECURE_LOGINS_PATH.exists():
-        text = settings.SECURE_LOGINS_PATH.read_text(encoding="utf-8-sig", errors="ignore")
+    if SECURE_LOGINS_PATH.exists():
+        text = SECURE_LOGINS_PATH.read_text(encoding="utf-8-sig", errors="ignore")
         for raw in text.splitlines():
             line = raw.strip().lstrip("\ufeff")
             if not line or line.startswith("#") or ":" not in line:
@@ -16,8 +16,8 @@ def _parse_logins() -> dict[str, str]:
             if username.strip():
                 users[username.strip()] = password.strip()
 
-    if not users and settings.SECURE_LOGINS_ENV:
-        entries = settings.SECURE_LOGINS_ENV.replace("\n", ",").split(",")
+    if not users and SECURE_LOGINS_ENV:
+        entries = SECURE_LOGINS_ENV.replace("\n", ",").split(",")
         for entry in entries:
             item = entry.strip()
             if ":" not in item:

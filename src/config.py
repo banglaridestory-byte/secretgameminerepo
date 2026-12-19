@@ -1,21 +1,32 @@
-﻿import os
+import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=False)
 
 
-class Settings:
-    TWELVE_DATA_API_KEY: str = os.getenv("TWELVE_DATA_API_KEY", "").strip()
-    TWELVE_DATA_BASE_URL: str = "https://api.twelvedata.com"
-    DEFAULT_INTERVAL: str = os.getenv("TWELVE_DATA_INTERVAL", "1h").strip()
-    CACHE_TTL_SECONDS: int = int(os.getenv("CACHE_TTL_SECONDS", "60"))
-    APP_SECRET: str = os.getenv("APP_SECRET", "change-me-in-vercel").strip()
-    SECURE_LOGINS_PATH: Path = Path(os.getenv("SECURE_LOGINS_PATH", str(BASE_DIR / ".securelogins")))
-    SECURE_LOGINS_ENV: str = os.getenv("SECURE_LOGINS", "").strip()
-    DB_PATH: str = os.getenv("DB_PATH", "/tmp/analyses.db")
+def _env(name: str, default: str = "") -> str:
+    value = os.getenv(name)
+    if value is None:
+        value = os.getenv("\ufeff" + name)
+    if value is None:
+        return default
+    value = value.strip()
+    return value if value != "" else default
 
 
-settings = Settings()
+DEEPSEEK_API_KEY = _env("DEEPSEEK_API_KEY", "")
+DEEPSEEK_MODEL = _env("DEEPSEEK_MODEL", "deepseek-chat")
+DEEPSEEK_BASE_URL = _env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+
+TWELVE_DATA_API_KEY = _env("TWELVE_DATA_API_KEY", "")
+TWELVE_DATA_BASE_URL = _env("TWELVE_DATA_BASE_URL", "https://api.twelvedata.com").rstrip("/")
+TWELVE_DATA_CACHE_TTL = int(_env("CACHE_TTL_SECONDS", "60"))
+
+APP_SECRET = _env("APP_SECRET", "change-me-in-vercel")
+SECURE_LOGINS_PATH = Path(_env("SECURE_LOGINS_PATH", str(BASE_DIR / ".securelogins")))
+SECURE_LOGINS_ENV = _env("SECURE_LOGINS", "")
+
+_default_db = "/tmp/analyses.db" if os.getenv("VERCEL") else str(BASE_DIR / "data" / "analyses.db")
+DB_PATH = Path(_env("DB_PATH", _default_db))
