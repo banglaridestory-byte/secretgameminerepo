@@ -147,6 +147,12 @@
               </div>
             </div>
 
+            <div class="detail-card" style="margin:16px 0;">
+              <h3>DeepSeek Verification</h3>
+              <p id="r-verification" class="summary-text">Verification result will appear here.</p>
+              <ul class="bullet-list" id="r-verification-issues"></ul>
+            </div>
+
             <div class="levels-table-wrap">
               <table class="levels-table">
                 <thead>
@@ -207,7 +213,7 @@
           <div class="panel-header history-header">
             <div>
               <h2>Analysis History</h2>
-              <p class="panel-sub">All previous analyses are stored locally. Click a row to view details.</p>
+              <p class="panel-sub">Recent analyses are stored in the server runtime. Vercel serverless storage is temporary; use a hosted database for permanent history.</p>
             </div>
             <div class="history-filters">
               <input id="history-filter" type="text" placeholder="Filter by symbol..." class="filter-input" oninput="filterHistory()" />

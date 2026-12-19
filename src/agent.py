@@ -202,7 +202,7 @@ async def _chat_completion(messages: list[dict[str, str]], max_tokens: int = 400
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
-    async with httpx.AsyncClient(timeout=120) as client:
+    async with httpx.AsyncClient(timeout=22) as client:
         resp = await client.post(url, headers=headers, json=payload)
         if resp.status_code >= 400 and json_mode:
             # Some accounts/models do not support JSON mode; retry without it.
@@ -281,7 +281,64 @@ Task:
                 "parse_warning": True,
             }
 
-    return _normalize_result(data, symbol)
+    data = _normalize_result(data, symbol)
+
+    # Independent second-pass verification by DeepSeek. This is a review pass,
+    # not a guarantee that a trade is valid or profitable.
+    verify_prompt = f"""Independently audit the proposed SMC/ICT analysis against the supplied OHLCV snapshot.
+Do not invent prices or claim a candle/structure event that is not supported by the data.
+Check: (1) directional consistency, (2) entry/SL/TP ordering for Long or Short,
+(3) whether the stated R:R is plausible, (4) timeframe alignment, and
+(5) whether the snapshot is sufficient. If uncertain, mark CAUTION. If materially
+contradictory or unsafe/incoherent, mark REJECT and recommend NO TRADE.
+Return only JSON: {{"status":"PASS|CAUTION|REJECT","confidence_pct":0,"issues":["..."],"summary":"..."}}
+
+MARKET DATA:
+{json.dumps(snapshot, ensure_ascii=False)[:30000]}
+
+PROPOSED ANALYSIS:
+{json.dumps(data, ensure_ascii=False)[:12000]}
+"""
+    try:
+        verified_text = await _chat_completion(
+            [
+                {"role": "system", "content": "You are a skeptical independent trading risk reviewer. Return only valid JSON."},
+                {"role": "user", "content": verify_prompt},
+            ],
+            max_tokens=1000,
+            json_mode=True,
+        )
+        verification = _extract_json(verified_text)
+        status = str(verification.get("status", "CAUTION")).upper()
+        if status not in {"PASS", "CAUTION", "REJECT"}:
+            status = "CAUTION"
+        try:
+            pct = max(0, min(100, int(verification.get("confidence_pct", 0))))
+        except (TypeError, ValueError):
+            pct = 0
+        data["verification"] = {
+            "status": status,
+            "confidence_pct": pct,
+            "issues": verification.get("issues", []) if isinstance(verification.get("issues", []), list) else [],
+            "summary": str(verification.get("summary", "")),
+        }
+        if status == "REJECT":
+            data["setup"]["direction"] = "No Trade"
+            data["setup"]["entry_zone"] = "N/A - rejected by verification"
+            data["execution_notes"].append("Verification rejected the proposed setup; do not treat it as an entry signal.")
+        elif status == "CAUTION":
+            data["execution_notes"].append("Verification flagged uncertainty; wait for additional confirmation.")
+    except Exception as exc:
+        data["verification"] = {
+            "status": "UNAVAILABLE",
+            "confidence_pct": 0,
+            "issues": ["Second-pass verification failed."],
+            "summary": str(exc)[:300],
+        }
+        data["setup"]["direction"] = "No Trade"
+        data["execution_notes"].append("Verification unavailable; no trade signal is issued.")
+
+    return data
 
 
 def analysis_to_markdown(data: dict[str, Any]) -> str:
@@ -333,6 +390,13 @@ def analysis_to_markdown(data: dict[str, Any]) -> str:
         lines.append(f"- {r}")
     if not data.get("risks"):
         lines.append("- N/A")
+    lines.append("")
+    lines.append("## DeepSeek Verification")
+    verification = data.get("verification", {}) or {}
+    lines.append(f"- **Status:** {verification.get('status', 'UNAVAILABLE')} ({verification.get('confidence_pct', 0)}%)")
+    lines.append(str(verification.get("summary", "")))
+    for issue in verification.get("issues", []) or []:
+        lines.append(f"- {issue}")
     lines.append("")
     lines.append("## Summary")
     lines.append(str(data.get("summary", "")))

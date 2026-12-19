@@ -194,16 +194,23 @@ function renderResult(payload) {
   $("r-summary").textContent = analysis.summary || "No summary.";
   $("r-trigger").textContent = setup.entry_trigger || "N/A";
 
+  // Independent second-pass verification
+  const verification = analysis.verification || {};
+  const verifyEl = $("r-verification");
+  if (verifyEl) {
+    const status = String(verification.status || "UNAVAILABLE").toUpperCase();
+    verifyEl.textContent = `${status} · ${Number(verification.confidence_pct || 0)}% reviewer confidence · ${verification.summary || "No verification summary returned."}`;
+  }
+  renderList("r-verification-issues", verification.issues, "No verification issues reported.");
+
   // Meta
   const meta = $("result-meta");
   const parts = [];
   if (payload.created_at) parts.push("Saved: " + fmtTime(payload.created_at));
   const snap = payload.snapshot_meta || {};
-  if (snap.tools_count !== undefined) {
-    parts.push("MCP tools: " + snap.tools_count);
-  }
-  if (snap.error) parts.push("MCP: error");
-  else if (snap.ok) parts.push("MCP: connected");
+  if (snap.ok) parts.push("Twelve Data: connected");
+  else parts.push("Twelve Data: unavailable");
+  if (snap.error) parts.push("Data warning: " + snap.error);
   meta.innerHTML = parts.map(p => `<div>${escapeHtml(p)}</div>`).join("");
 
   const sub = $("result-sub");

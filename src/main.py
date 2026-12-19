@@ -15,7 +15,7 @@ from .db import get_analysis, init_db, list_analyses, save_analysis
 from .twelve_data import fetch_twelve_data_snapshot
 
 app = FastAPI(title="SMC/ICT Trading Agent", docs_url=None, redoc_url=None)
-app.add_middleware(SessionMiddleware, secret_key=APP_SECRET, same_site="lax", https_only=False)
+app.add_middleware(SessionMiddleware, secret_key=APP_SECRET, same_site="lax", https_only=bool(__import__("os").getenv("VERCEL")), max_age=60 * 60 * 12)
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "src" / "templates"))
 static_dir = BASE_DIR / "src" / "static"
@@ -155,6 +155,9 @@ async def api_analyze(request: Request):
         raise HTTPException(status_code=400, detail="Invalid symbol")
 
     snapshot = await fetch_twelve_data_snapshot(symbol)
+    if not snapshot.get("ok") or not snapshot.get("data"):
+        detail = snapshot.get("error") or "Twelve Data returned no usable candle data."
+        raise HTTPException(status_code=502, detail=f"Market data unavailable: {detail}")
     try:
         analysis = await analyze_symbol(symbol, snapshot)
     except Exception as e:

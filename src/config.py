@@ -22,9 +22,12 @@ DEEPSEEK_BASE_URL = _env("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip
 
 TWELVE_DATA_API_KEY = _env("TWELVE_DATA_API_KEY", "")
 TWELVE_DATA_BASE_URL = _env("TWELVE_DATA_BASE_URL", "https://api.twelvedata.com").rstrip("/")
-TWELVE_DATA_CACHE_TTL = int(_env("CACHE_TTL_SECONDS", "60"))
+TWELVE_DATA_CACHE_TTL = max(0, min(300, int(_env("CACHE_TTL_SECONDS", "60"))))
 
-APP_SECRET = _env("APP_SECRET", "change-me-in-vercel")
+APP_SECRET = _env("APP_SECRET", "")
+if not APP_SECRET and os.getenv("VERCEL"):
+    raise RuntimeError("APP_SECRET must be set in Vercel Environment Variables")
+APP_SECRET = APP_SECRET or "local-development-only-change-this-secret"
 SECURE_LOGINS_PATH = Path(_env("SECURE_LOGINS_PATH", str(BASE_DIR / ".securelogins")))
 SECURE_LOGINS_ENV = _env("SECURE_LOGINS", "")
 

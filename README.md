@@ -1,99 +1,79 @@
-# SMC/ICT Trading Agent (DeepSeek + MCP)
+# SMC / ICT Trading Agent — Vercel deployment
 
-A local, login-protected trading analysis web app that uses **DeepSeek** for SMC/ICT-style market structure analysis and connects to a local **MCP** server for market data context. Analyses are saved to a local SQLite database so you can review history.
+FastAPI web app with a login-protected dashboard. Clicking **Run Analysis** fetches D1, H4, H1 and M15 OHLCV candles from Twelve Data, sends that snapshot to DeepSeek for an SMC/ICT analysis, then makes a second DeepSeek request to independently review the proposed setup. A rejected or unverifiable setup is forced to **No Trade**.
 
-## Features
-- **SMC/ICT expert agent** (BOS/CHoCH, liquidity, OB/FVG/BPR, premium/discount, multi-timeframe alignment)
-- **DeepSeek-powered** analysis (configurable model/base URL)
-- **MCP integration** via Streamable HTTP (`/mcp`) with bearer key
-- **Multi-timeframe output** (D1, H4, H1, M15) with **Entry / SL / TP / R:R / invalidation**
-- **History storage** (SQLite) + detail view
-- **Simple secure login** using `.securelogins` file (username:password per line)
-- **Professional responsive UI** (works on desktop/mobile)
+## Deploy to Vercel
 
-## Project Structure
-```text
-.
-├── .env                  # Your API/MCP config (DO NOT COMMIT)
-├── .securelogins         # Login credentials (DO NOT COMMIT)
-├── requirements.txt
-├── run.bat               # Windows launcher
-├── data/
-│   └── analyses.db       # Created automatically
-└── src/
-    ├── main.py           # FastAPI app + routes
-    ├── agent.py          # DeepSeek prompt + analysis logic
-    ├── mcp_client.py     # MCP client (tool discovery + snapshot fetch)
-    ├── auth.py           # .securelogins auth
-    ├── db.py             # SQLite storage
-    ├── templates/
-    │   ├── login.html
-    │   └── index.html
-    └── static/
-        ├── styles.css
-        └── app.js
-```
+1. Extract this ZIP and push the project folder to a private GitHub repository (or import it directly into Vercel).
+2. In Vercel, choose **Add New → Project**, import the repository and keep the project root at this folder.
+3. Add the environment variables below under **Project → Settings → Environment Variables**. Add them for Production (and Preview if you need preview deployments).
+4. Deploy. After changing environment variables, redeploy the project.
+5. Open the deployment URL. You should see the login screen.
 
-## 1) Configure
-Your `.env` is already created with the values you provided. You can edit it anytime:
+### Vercel Environment Variables
+
+| Name | Value | Required |
+|---|---|---|
+| `APP_SECRET` | Long random secret, 32+ characters | Yes |
+| `SECURE_LOGINS` | `admin:your-strong-password` | Yes |
+| `TWELVE_DATA_API_KEY` | Your Twelve Data API key | Yes |
+| `DEEPSEEK_API_KEY` | Your DeepSeek API key | Yes |
+| `DEEPSEEK_MODEL` | `deepseek-chat` (or a model enabled for your DeepSeek account) | Yes |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | Yes |
+| `TWELVE_DATA_BASE_URL` | `https://api.twelvedata.com` | Yes |
+| `CACHE_TTL_SECONDS` | `60` | Optional |
+
+Example values (replace every placeholder):
 
 ```env
-DEEPSEEK_API_KEY=...
-DEEPSEEK_MODEL=deepseek-flash
+APP_SECRET=PASTE_A_LONG_RANDOM_SECRET_HERE
+SECURE_LOGINS=admin:PASTE_A_LONG_UNIQUE_PASSWORD_HERE
+TWELVE_DATA_API_KEY=PASTE_TWELVE_DATA_KEY_HERE
+DEEPSEEK_API_KEY=PASTE_DEEPSEEK_KEY_HERE
+DEEPSEEK_MODEL=deepseek-chat
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-MCP_URL=http://127.0.0.1:22346/mcp
-MCP_KEY=...
-APP_SECRET=change-this-secret-in-production-9f3a7c2d
+TWELVE_DATA_BASE_URL=https://api.twelvedata.com
+CACHE_TTL_SECONDS=60
 ```
 
-> Note: Make sure your DeepSeek model name is valid for your account (e.g. `deepseek-chat` or `deepseek-reasoner` depending on availability). If you get a model error, change `DEEPSEEK_MODEL` in `.env`.
+Generate a strong APP_SECRET locally with:
 
-## 2) Configure Login Users
-Edit `.securelogins` (one user per line):
-
-```text
-admin:admin123
-trader:strongpassword
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-To add/remove a user, just add/remove a line and save the file. Restart is not required.
+For multiple login users, `SECURE_LOGINS` supports comma-separated `username:password` pairs, e.g. `admin:longpass,trader:anotherlongpass`. Do not put commas in usernames/passwords. Keep all credentials private. Do not create a public default login.
 
-## 3) Install & Run (Windows / PowerShell)
-```powershell
-cd C:\Users\amiya\TraderAgent
+## Local run
+
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python -m uvicorn src.main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn src.main:app --reload
 ```
 
-Or double-click `run.bat` (after creating the venv and installing deps once).
+Copy `.env.example` to `.env` and fill in your keys. For local login, `SECURE_LOGINS` can be set in `.env`.
 
-Then open: **http://127.0.0.1:8000**
+## Flow
 
-Login with the credentials from `.securelogins` (default: `admin` / `admin123`).
+1. User signs in using `SECURE_LOGINS`.
+2. User enters a Twelve Data symbol (e.g. `XAUUSD`, `EURUSD`, `BTCUSD`, or `XAU/USD`) and presses **Run Analysis**.
+3. Backend fetches D1/H4/H1/M15 candle series from Twelve Data. If market data is unavailable, the run stops; DeepSeek is not asked to invent a setup.
+4. DeepSeek produces structured SMC/ICT analysis.
+5. DeepSeek performs a second-pass audit. `REJECT` or unavailable verification changes direction to `No Trade`; `CAUTION` adds a warning.
+6. Result is returned to the dashboard.
 
-## How MCP is used
-The app connects to your MCP server at `MCP_URL` using the bearer `MCP_KEY`. It:
-1. Lists available MCP tools
-2. Calls common market-data tools (quote/candles/levels) if they exist
-3. Passes the collected snapshot to the DeepSeek SMC/ICT agent for analysis
+## Important Vercel storage note
 
-This makes the agent adaptable to different MCP tool names. If your MCP server uses custom tool names, the agent will still run, but you may want to add those names in `src/mcp_client.py`.
+Vercel Functions have an ephemeral filesystem. The included SQLite history may work within a warm instance but is **not durable** and can disappear between invocations/deployments. Do not rely on it as permanent journal storage. For persistent history, connect a hosted Postgres provider (such as Neon or Supabase) and replace the SQLite layer. The core live analysis does not depend on history storage.
 
-## API Endpoints (local)
-- `GET /login` – login page
-- `POST /login` – authenticate
-- `POST /logout` – logout
-- `GET /` – dashboard UI
-- `POST /api/analyze` – run analysis (`{"symbol":"XAUUSD"}`)
-- `GET /api/analyses` – history
-- `GET /api/analyses/{id}` – detail
+## Security and trading limitations
 
-## Security Notes
-- `.env` and `.securelogins` are git-ignored.
-- Passwords in `.securelogins` are stored in plain text for simplicity (local use). For production, replace with hashed passwords.
-- The app is intended for **local** use. Do not expose it publicly without adding proper auth hardening, HTTPS, and secret management.
-
-## Disclaimer
-This tool is for educational/analytical purposes only and is **not financial advice**. Trading involves risk.
+- API keys are read only on the server; never put them in frontend JavaScript or `NEXT_PUBLIC_*` variables.
+- Session cookies are HTTPS-only on Vercel and use `APP_SECRET` for signing.
+- Use a unique, strong login password. This is a simple single-tenant login, not a full enterprise identity system; add rate limiting / MFA before broad public exposure.
+- DeepSeek verification is an AI review, not a mathematical guarantee or human approval. Do not automate order execution from this output. Check prices, spread, broker symbol mapping, and live chart conditions yourself.
+- Twelve Data symbol availability, intervals, and API quotas depend on your plan. XAUUSD must be available on your Twelve Data account under the mapped symbol `XAU/USD`.
+- This tool is for education and analysis only, not financial advice.

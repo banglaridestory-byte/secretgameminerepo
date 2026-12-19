@@ -41,7 +41,8 @@ async def _fetch_series(client: httpx.AsyncClient, td_symbol: str, interval: str
         "apikey": TWELVE_DATA_API_KEY,
     }
     resp = await client.get(f"{TWELVE_DATA_BASE_URL}/time_series", params=params)
-    resp.raise_for_status()
+    if resp.status_code >= 400:
+        raise RuntimeError(f"Twelve Data HTTP {resp.status_code}: {resp.text[:250]}")
     data = resp.json()
     if isinstance(data, dict) and data.get("status") == "error":
         raise RuntimeError(data.get("message", f"Twelve Data error for {interval}"))
@@ -77,7 +78,7 @@ async def fetch_twelve_data_snapshot(symbol: str) -> dict[str, Any]:
     errors: list[str] = []
 
     try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             tasks = [_fetch_series(client, td_symbol, tf_api, size) for _, tf_api, size in timeframes]
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -86,6 +87,9 @@ async def fetch_twelve_data_snapshot(symbol: str) -> dict[str, Any]:
                 errors.append(f"{label} ({tf_api}): {res}")
             else:
                 candles = res.get("values") or []
+                if not candles:
+                    errors.append(f"{label}: Twelve Data returned no candles")
+                    continue
                 data_map[label] = {
                     "interval": tf_api,
                     "meta": res.get("meta", {}),
@@ -94,7 +98,7 @@ async def fetch_twelve_data_snapshot(symbol: str) -> dict[str, Any]:
                 }
 
         snapshot = {
-            "ok": len(data_map) > 0,
+            "ok": all(label in data_map for label, _, _ in timeframes),
             "provider": "twelve_data",
             "symbol": symbol,
             "td_symbol": td_symbol,
