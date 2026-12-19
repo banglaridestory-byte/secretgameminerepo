@@ -1,6 +1,6 @@
 # SMC / ICT Trading Agent — Vercel deployment
 
-FastAPI web app with a login-protected dashboard. Clicking **Run Analysis** fetches D1, H4, H1 and M15 OHLCV candles from Twelve Data, sends that snapshot to DeepSeek for an SMC/ICT analysis, then makes a second DeepSeek request to independently review the proposed setup. A rejected or unverifiable setup is forced to **No Trade**.
+FastAPI web app with a login-protected dashboard. The root `index.py` is the Vercel entrypoint; do not add a catch-all rewrite to `/api/index`, because that changes the request path and causes FastAPI 404 responses. Clicking **Run Analysis** fetches D1, H4, H1 and M15 OHLCV candles from Twelve Data, sends that snapshot to DeepSeek for an SMC/ICT analysis, then makes a second DeepSeek request to independently review the proposed setup. A rejected or unverifiable setup is forced to **No Trade**.
 
 ## Deploy to Vercel
 
@@ -8,7 +8,7 @@ FastAPI web app with a login-protected dashboard. Clicking **Run Analysis** fetc
 2. In Vercel, choose **Add New → Project**, import the repository and keep the project root at this folder.
 3. Add the environment variables below under **Project → Settings → Environment Variables**. Add them for Production (and Preview if you need preview deployments).
 4. Deploy. After changing environment variables, redeploy the project.
-5. Open the deployment URL. You should see the login screen.
+5. Open the deployment URL. You should see the login screen. The root `index.py` exposes the FastAPI app directly; `vercel.json` intentionally has no catch-all rewrite.
 
 ### Vercel Environment Variables
 
