@@ -1,26 +1,31 @@
 ﻿import secrets
 from typing import Optional
-from .config import SECURE_LOGINS_PATH
+from src.config import settings
 
 
 def _parse_logins() -> dict[str, str]:
     users: dict[str, str] = {}
-    if not SECURE_LOGINS_PATH.exists():
-        return users
-    # Use utf-8-sig to tolerate Windows BOM (common with PowerShell/Notepad saves).
-    try:
-        text = SECURE_LOGINS_PATH.read_text(encoding="utf-8-sig")
-    except UnicodeDecodeError:
-        text = SECURE_LOGINS_PATH.read_text(encoding="utf-8", errors="ignore")
-    for raw in text.splitlines():
-        line = raw.strip().lstrip("\ufeff")
-        if not line or line.startswith("#") or ":" not in line:
-            continue
-        username, password = line.split(":", 1)
-        username = username.strip()
-        password = password.strip()
-        if username:
-            users[username] = password
+
+    if settings.SECURE_LOGINS_PATH.exists():
+        text = settings.SECURE_LOGINS_PATH.read_text(encoding="utf-8-sig", errors="ignore")
+        for raw in text.splitlines():
+            line = raw.strip().lstrip("\ufeff")
+            if not line or line.startswith("#") or ":" not in line:
+                continue
+            username, password = line.split(":", 1)
+            if username.strip():
+                users[username.strip()] = password.strip()
+
+    if not users and settings.SECURE_LOGINS_ENV:
+        entries = settings.SECURE_LOGINS_ENV.replace("\n", ",").split(",")
+        for entry in entries:
+            item = entry.strip()
+            if ":" not in item:
+                continue
+            username, password = item.split(":", 1)
+            if username.strip():
+                users[username.strip()] = password.strip()
+
     return users
 
 
