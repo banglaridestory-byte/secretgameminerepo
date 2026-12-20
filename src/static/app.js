@@ -4,27 +4,27 @@ let currentHistory = [];
 
 function $(id) { return document.getElementById(id); }
 
+const VIEW_TITLES = {
+  dashboard: "Market Analysis",
+  automation: "Auto-Run Engine",
+  performance: "Signal Performance",
+  notifications: "Notification Log",
+  history: "Analysis History",
+  settings: "Settings"
+};
+
 function showView(name) {
-  const dash = $("view-dashboard");
-  const hist = $("view-history");
-  const navDash = $("nav-dashboard");
-  const navHist = $("nav-history");
+  const views = Object.keys(VIEW_TITLES);
+  views.forEach(v => {
+    const panel = $("view-" + v);
+    const nav = $("nav-" + v);
+    if (panel) panel.style.display = v === name ? "block" : "none";
+    if (nav) nav.classList.toggle("active", v === name);
+  });
   const title = $("page-title");
-  if (!dash || !hist) return;
-  if (name === "history") {
-    dash.style.display = "none";
-    hist.style.display = "block";
-    navDash.classList.remove("active");
-    navHist.classList.add("active");
-    title.textContent = "Analysis History";
-    loadHistory();
-  } else {
-    dash.style.display = "block";
-    hist.style.display = "none";
-    navDash.classList.add("active");
-    navHist.classList.remove("active");
-    title.textContent = "Market Analysis";
-  }
+  if (title) title.textContent = VIEW_TITLES[name] || "Market Analysis";
+  if (name === "history") loadHistory();
+  if (typeof window.onViewShown === "function") window.onViewShown(name);
 }
 
 function setStatus(state, text) {
@@ -164,7 +164,7 @@ function renderResult(payload) {
 
   // Timeframes
   const tfList = $("r-tf-list");
-  const tfOrder = ["D1", "H4", "H1", "M15"];
+  const tfOrder = ["D1", "H4", "H1", "M15", "M5", "M3"];
   tfList.innerHTML = tfOrder.map(k => `
     <div class="tf-row">
       <span class="tf-badge">${k}</span>
@@ -355,7 +355,7 @@ async function openAnalysis(id) {
         <div class="detail-card">
           <h3>Timeframe Breakdown</h3>
           <div class="tf-list">
-            ${["D1","H4","H1","M15"].map(k => `
+            ${["D1","H4","H1","M15","M5","M3"].map(k => `
               <div class="tf-row"><span class="tf-badge">${k}</span><span class="tf-text">${escapeHtml(tf[k] || "N/A")}</span></div>
             `).join("")}
           </div>

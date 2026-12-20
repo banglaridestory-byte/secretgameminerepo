@@ -4,6 +4,7 @@ __pycache__/
 .securelogins
 data/*.db
 data/*.db-journal
+data/*.json
 .vercel
 .venv/
 venv/

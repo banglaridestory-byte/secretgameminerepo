@@ -1,79 +1,99 @@
-# SMC / ICT Trading Agent — Vercel deployment
+# SMC / ICT Trading Agent — Advanced Vercel Deployment
 
-FastAPI web app with a login-protected dashboard. The root `index.py` is the Vercel entrypoint; do not add a catch-all rewrite to `/api/index`, because that changes the request path and causes FastAPI 404 responses. Clicking **Run Analysis** fetches D1, H4, H1 and M15 OHLCV candles from Twelve Data, sends that snapshot to DeepSeek for an SMC/ICT analysis, then makes a second DeepSeek request to independently review the proposed setup. A rejected or unverifiable setup is forced to **No Trade**.
+FastAPI dashboard with login-protected analysis, **MongoDB Atlas persistence**, **M3/M5 entry candles**, **auto-run every 3 or 5 minutes**, **Telegram signal alerts**, and a **signal performance ledger**. The root `index.py` is the Vercel entrypoint; do not add a catch-all rewrite to `/api/index` because that changes the request path and causes FastAPI 404 responses.
+
+## What's included
+
+- **Multi-timeframe analysis**: D1, H4, H1, M15, M5 and M3 OHLCV from Twelve Data. Twelve Data has no native `3min` interval, so M3 candles are aggregated from 1-minute candles in `src/twelve_data.py`.
+- **Two-pass AI review**: DeepSeek produces a structured SMC/ICT plan, then independently audits it. Rejected or unverifiable setups are forced to `No Trade`.
+- **MongoDB Atlas storage**: analyses, settings, watchlist, signals, notification log and scheduler state live in cloud collections (`analyses`, `settings`, `signals`, `notifications`, `state`, `counters`). Local runs fall back to SQLite when no URI is configured.
+- **Auto-run engine**: choose 3 or 5 minutes and a watchlist (up to `MAX_AUTO_SYMBOLS`). On Vercel, a one-minute cron calls `/api/cron/tick`; the engine enforces your chosen interval. Locally a built-in asyncio loop checks every 20 seconds.
+- **Telegram notifications**: bot token, chat ID, enable switch, "all analyses" vs "actionable signals only", minimum confidence filter, and a test-message button. Rejected / No Trade setups are never alerted.
+- **Signal ledger & performance**: every actionable signal is saved with entry/SL/TP/R:R, then you can mark `win`, `loss` or `breakeven` with realized R. Dashboard shows win rate, cumulative R, average R and per-symbol breakdown.
+- **Professional UI**: Dashboard, Automation, Performance, Notifications, History and Settings views with persistent status indicators.
 
 ## Deploy to Vercel
 
-1. Extract this ZIP and push the project folder to a private GitHub repository (or import it directly into Vercel).
-2. In Vercel, choose **Add New → Project**, import the repository and keep the project root at this folder.
-3. Add the environment variables below under **Project → Settings → Environment Variables**. Add them for Production (and Preview if you need preview deployments).
-4. Deploy. After changing environment variables, redeploy the project.
-5. Open the deployment URL. You should see the login screen. The root `index.py` exposes the FastAPI app directly; `vercel.json` intentionally has no catch-all rewrite.
+1. Push this folder to a private GitHub repo and import it into Vercel with this folder as the project root.
+2. Add the environment variables below (Production and Preview as needed), then deploy. Redeploy after changing them.
+3. Open the deployment URL, sign in, then go to **Settings** to confirm Atlas shows "Atlas connected" and to configure Telegram.
 
-### Vercel Environment Variables
+### Required environment variables
 
-| Name | Value | Required |
+| Name | Value | Notes |
 |---|---|---|
-| `APP_SECRET` | Long random secret, 32+ characters | Yes |
-| `SECURE_LOGINS` | `admin:your-strong-password` | Yes |
-| `TWELVE_DATA_API_KEY` | Your Twelve Data API key | Yes |
-| `DEEPSEEK_API_KEY` | Your DeepSeek API key | Yes |
-| `DEEPSEEK_MODEL` | `deepseek-chat` (or a model enabled for your DeepSeek account) | Yes |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | Yes |
-| `TWELVE_DATA_BASE_URL` | `https://api.twelvedata.com` | Yes |
-| `CACHE_TTL_SECONDS` | `60` | Optional |
+| `APP_SECRET` | Long random secret, 32+ chars | Signs session cookies |
+| `SECURE_LOGINS` | `admin:your-strong-password` | Comma-separated `user:pass` pairs allowed |
+| `TWELVE_DATA_API_KEY` | Your Twelve Data key | Needs intraday access (1min/5min) |
+| `DEEPSEEK_API_KEY` | Your DeepSeek key | |
+| `DEEPSEEK_MODEL` | `deepseek-chat` | |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | |
+| `MONGODB_URI` | `mongodb+srv://...` | **See below** |
+| `MONGODB_DB` | `banglaridestory` | Database name |
+| `CRON_SECRET` | Long random secret | Vercel Cron sends `Authorization: Bearer <CRON_SECRET>` |
 
-Example values (replace every placeholder):
+Optional: `TWELVE_DATA_BASE_URL`, `CACHE_TTL_SECONDS` (default 60), `MONGODB_TIMEOUT_MS` (default 8000), `MAX_AUTO_SYMBOLS` (default 5), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `AUTO_RUN_ENABLED`, `AUTO_RUN_INTERVAL_MINUTES` (3 or 5), `NOTIFY_MODE`, `LOCAL_SCHEDULER`.
 
-```env
-APP_SECRET=PASTE_A_LONG_RANDOM_SECRET_HERE
-SECURE_LOGINS=admin:PASTE_A_LONG_UNIQUE_PASSWORD_HERE
-TWELVE_DATA_API_KEY=PASTE_TWELVE_DATA_KEY_HERE
-DEEPSEEK_API_KEY=PASTE_DEEPSEEK_KEY_HERE
-DEEPSEEK_MODEL=deepseek-chat
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-TWELVE_DATA_BASE_URL=https://api.twelvedata.com
-CACHE_TTL_SECONDS=60
-```
-
-Generate a strong APP_SECRET locally with:
+Generate secrets locally with:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-For multiple login users, `SECURE_LOGINS` supports comma-separated `username:password` pairs, e.g. `admin:longpass,trader:anotherlongpass`. Do not put commas in usernames/passwords. Keep all credentials private. Do not create a public default login.
+### MongoDB Atlas connection
+
+The Atlas console URL (`cloud.mongodb.com/v2/<cluster-id>`) is **not** a connection string. In Atlas:
+
+1. **Database → Connect → Drivers → Python → 3.6+** and copy the SRV URI.
+2. Replace `<password>` with the real password, URL-encoding special characters: `@` becomes `%40`. For the DB user you provided, the password portion is `Amiya%401919`.
+3. Set it as `MONGODB_URI` in Vercel. Never commit it to source.
+4. Under **Network Access**, allow `0.0.0.0/0` (Vercel has dynamic egress IPs) or your deployed egress ranges.
+
+For local development you can instead paste the URI into **Settings → Database → Connect & Verify**; it is saved to the gitignored `data/runtime_config.json`. Environment variables always take precedence.
+
+### Telegram bot
+
+1. Message **@BotFather** → `/newbot`, copy the token.
+2. Add the bot to your chat/channel. For a channel, make it admin and use the channel's numeric ID (starts with `-100`).
+3. Go to **Settings → Telegram Notifications**, paste token and chat ID, choose mode/filter, **Save Settings**, then **Send Test**.
+4. Enable notifications and auto-run. Alerts arrive whenever a qualifying signal is generated.
+
+### Scheduling notes
+
+`vercel.json` registers a cron every minute at `/api/cron/tick`. The engine compares the last run time with your 3/5-minute setting, so it will not analyze on every tick. Vercel Hobby plans only support daily cron jobs; a 1-minute cron requires a paid plan (or trigger the endpoint from an external scheduler such as cron-job.org with the `CRON_SECRET` bearer token). Each auto cycle uses several Twelve Data and DeepSeek calls, so watch your API quotas. `maxDuration` is 60 seconds.
 
 ## Local run
 
 ```bash
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
+# Windows: .venv\Scripts\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
+copy .env.example .env   # then fill in your keys
 uvicorn src.main:app --reload
 ```
 
-Copy `.env.example` to `.env` and fill in your keys. For local login, `SECURE_LOGINS` can be set in `.env`.
+## API overview
 
-## Flow
-
-1. User signs in using `SECURE_LOGINS`.
-2. User enters a Twelve Data symbol (e.g. `XAUUSD`, `EURUSD`, `BTCUSD`, or `XAU/USD`) and presses **Run Analysis**.
-3. Backend fetches D1/H4/H1/M15 candle series from Twelve Data. If market data is unavailable, the run stops; DeepSeek is not asked to invent a setup.
-4. DeepSeek produces structured SMC/ICT analysis.
-5. DeepSeek performs a second-pass audit. `REJECT` or unavailable verification changes direction to `No Trade`; `CAUTION` adds a warning.
-6. Result is returned to the dashboard.
-
-## Important Vercel storage note
-
-Vercel Functions have an ephemeral filesystem. The included SQLite history may work within a warm instance but is **not durable** and can disappear between invocations/deployments. Do not rely on it as permanent journal storage. For persistent history, connect a hosted Postgres provider (such as Neon or Supabase) and replace the SQLite layer. The core live analysis does not depend on history storage.
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/analyze` | Run one manual analysis; saves report + signal and sends Telegram if enabled |
+| `GET /api/settings` / `POST /api/settings` | Read/update automation and notification settings (token masked) |
+| `GET|POST /api/settings/database` | Inspect or set the MongoDB Atlas URI |
+| `POST /api/settings/test-telegram` | Send a test message |
+| `GET|POST|DELETE /api/watchlist` | Manage auto-run symbols |
+| `GET /api/scheduler/status` | Current schedule state and last run |
+| `POST /api/scheduler/run-now` | Force an immediate cycle |
+| `GET|POST /api/cron/tick` | Cron entrypoint (requires `CRON_SECRET`) |
+| `GET /api/signals`, `POST /api/signals/{id}/outcome` | Signal ledger and outcome tracking |
+| `GET /api/stats` | Performance metrics |
+| `GET /api/notifications` | Telegram send log |
+| `GET /api/analyses`, `GET /api/analyses/{id}` | Analysis history |
 
 ## Security and trading limitations
 
-- API keys are read only on the server; never put them in frontend JavaScript or `NEXT_PUBLIC_*` variables.
-- Session cookies are HTTPS-only on Vercel and use `APP_SECRET` for signing.
-- Use a unique, strong login password. This is a simple single-tenant login, not a full enterprise identity system; add rate limiting / MFA before broad public exposure.
-- DeepSeek verification is an AI review, not a mathematical guarantee or human approval. Do not automate order execution from this output. Check prices, spread, broker symbol mapping, and live chart conditions yourself.
-- Twelve Data symbol availability, intervals, and API quotas depend on your plan. XAUUSD must be available on your Twelve Data account under the mapped symbol `XAU/USD`.
+- Keys and the MongoDB URI stay server-side; the browser only sees a masked URI and a "token set" flag.
+- Session cookies are HTTPS-only on Vercel and signed with `APP_SECRET`. Add MFA/rate limiting before broad public exposure.
+- DeepSeek verification is an AI review, not a guarantee. Never automate order execution from this output.
+- Twelve Data symbol availability and intraday quotas depend on your plan. M3 is derived from 1-minute data, so 1-minute access is required.
 - This tool is for education and analysis only, not financial advice.

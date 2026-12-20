@@ -12,7 +12,7 @@ Core expertise:
 - Liquidity: buy-side/sell-side liquidity, equal highs/lows, liquidity sweeps, stop hunts
 - PD Arrays: Order Blocks (OB), Breaker Blocks, Mitigation Blocks, Fair Value Gaps (FVG/imbalance), Inversion FVG, Balanced Price Range (BPR)
 - Premium/Discount (OTE / Fibonacci 0.62-0.79 retracement zone)
-- Timeframe alignment: HTF bias (D1/H4) -> MTF confirmation (H1) -> LTF entry (M15/M5)
+- Timeframe alignment: HTF bias (D1/H4) -> MTF confirmation (H1/M15) -> LTF entry (M5/M3)
 - Session context (London/NY/Asia) and relative equal highs/lows
 - Risk management: clear invalidation, R:R, position sizing note (general)
 
@@ -32,11 +32,13 @@ Return ONLY a valid JSON object (no markdown fences, no extra text) with this ex
     "D1": "short bias/structure note",
     "H4": "short bias/structure note",
     "H1": "short bias/structure note",
-    "M15": "short bias/structure note"
+    "M15": "short bias/structure note",
+    "M5": "short entry-timeframe note (5min candles)",
+    "M3": "short trigger-timeframe note (3min candles)"
   },
   "market_structure": "concise structure summary",
   "key_levels": [
-    {"type": "OB|FVG|Liquidity|BPR|Breaker|Swing|Other", "timeframe": "D1|H4|H1|M15", "price": "level or range", "note": "why it matters"}
+    {"type": "OB|FVG|Liquidity|BPR|Breaker|Swing|Other", "timeframe": "D1|H4|H1|M15|M5|M3", "price": "level or range", "note": "why it matters"}
   ],
   "setup": {
     "name": "setup name (e.g. OTE + OB + FVG)",
@@ -166,7 +168,7 @@ def _normalize_result(data: dict[str, Any], symbol: str) -> dict[str, Any]:
     data.setdefault("bias", "Neutral")
     data.setdefault("confidence", "Low")
     tf = data.setdefault("timeframe_summary", {})
-    for k in ["D1", "H4", "H1", "M15"]:
+    for k in ["D1", "H4", "H1", "M15", "M5", "M3"]:
         tf.setdefault(k, "N/A")
     data.setdefault("market_structure", "N/A")
     data.setdefault("key_levels", [])
@@ -235,8 +237,8 @@ LIVE MARKET SNAPSHOT (from MCP tools; may be partial):
 
 Task:
 - Determine HTF (D1/H4) bias and draw on liquidity/structure.
-- Align H1/M15 for an entry model.
-- Identify key PD arrays (OB/FVG/liquidity) and give concrete entry, SL, TP levels.
+- Align H1/M15 confirmation with M5 entry and M3 trigger (M3 candles are aggregated from 1min data).
+- Identify key PD arrays (OB/FVG/liquidity) on the entry timeframes and give concrete entry, SL, TP levels.
 - If the data is insufficient for exact prices, state assumptions clearly. If no trade, be explicit.
 - Return ONLY the JSON object as specified. Keep the JSON compact but complete so it is never truncated."""
 
@@ -350,7 +352,7 @@ def analysis_to_markdown(data: dict[str, Any]) -> str:
     lines.append(f"**Bias:** {data.get('bias','N/A')}  |  **Confidence:** {data.get('confidence','N/A')}")
     lines.append("")
     lines.append("## Timeframe Summary")
-    for k in ["D1", "H4", "H1", "M15"]:
+    for k in ["D1", "H4", "H1", "M15", "M5", "M3"]:
         lines.append(f"- **{k}:** {tf.get(k,'N/A')}")
     lines.append("")
     lines.append("## Setup")

@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/advanced.css" />
 </head>
 <body>
   <div class="app">
@@ -31,9 +32,29 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 9.5L12 3l9 6.5V21a1 1 0 01-1 1h-5v-5H9v5H4a1 1 0 01-1-1V9.5z" stroke="currentColor" stroke-width="1.6"/></svg>
           <span>Dashboard</span>
         </button>
+        <button class="nav-item" id="nav-automation" onclick="showView('automation')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1m0-12.8l-2.1 2.1m-8.6 8.6l-2.1 2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span>Automation</span>
+        </button>
+        <button class="nav-item" id="nav-performance" onclick="showView('performance')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 20V10m6 10V4m6 16v-7m4 7V8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>Performance</span>
+        </button>
+        <button class="nav-item" id="nav-notifications" onclick="showView('notifications')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Notifications</span>
+        </button>
         <button class="nav-item" id="nav-history" onclick="showView('history')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <span>History</span>
+        </button>
+      </div>
+
+      <div class="sidebar-section">
+        <p class="sidebar-label">System</p>
+        <button class="nav-item" id="nav-settings" onclick="showView('settings')">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.6V21h-4v-.1a1.7 1.7 0 00-1-1.6 1.7 1.7 0 00-1.9.3l-.1.1-2.8-2.8.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.6-1H3v-4h.1a1.7 1.7 0 001.6-1 1.7 1.7 0 00-.3-1.9L4.3 4.2l2.8-2.8.1.1a1.7 1.7 0 001.9.3H9.2a1.7 1.7 0 001-1.6V0h4v.2a1.7 1.7 0 001 1.6 1.7 1.7 0 001.9-.3l.1-.1 2.8 2.8-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.6 1H21v4h-.1a1.7 1.7 0 00-1.5 1z" stroke="currentColor" stroke-width="1.4" transform="translate(0 1) scale(1 .92)"/></svg>
+          <span>Settings</span>
         </button>
       </div>
 
@@ -73,7 +94,7 @@
           <div class="panel-header">
             <div>
               <h2>Run Analysis</h2>
-              <p class="panel-sub">Select a symbol and run a full SMC/ICT multi-timeframe analysis (D1, H4, H1, M15).</p>
+              <p class="panel-sub">Select a symbol and run a full SMC/ICT multi-timeframe analysis (D1, H4, H1, M15, M5, M3).</p>
             </div>
           </div>
           <div class="composer">
@@ -114,13 +135,13 @@
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M3 3v18h18" stroke="currentColor" stroke-width="1.6"/><path d="M7 15l4-4 3 3 5-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
             </div>
             <p class="empty-title">No analysis yet</p>
-            <p class="empty-text">Choose a symbol above and click <strong>Run Analysis</strong>. The agent will analyze D1/H4/H1/M15 and return a structured plan.</p>
+            <p class="empty-text">Choose a symbol above and click <strong>Run Analysis</strong>. The agent will analyze D1/H4/H1/M15/M5/M3 and return a structured plan.</p>
           </div>
 
           <div id="result-loading" class="loading-state" style="display:none;">
             <div class="spinner"></div>
             <p class="loading-title">Analyzing market structure...</p>
-            <p class="loading-text">Fetching Twelve Data data and running SMC/ICT analysis across D1 · H4 · H1 · M15. This can take a moment.</p>
+            <p class="loading-text">Fetching Twelve Data data and running SMC/ICT analysis across D1 · H4 · H1 · M15 · M5 · M3. This can take a moment.</p>
           </div>
 
           <div id="result-content" style="display:none;">
@@ -207,6 +228,171 @@
         </section>
       </div>
 
+      <!-- AUTOMATION VIEW -->
+      <div id="view-automation" class="view" style="display:none;">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Auto-Run Engine</h2>
+              <p class="panel-sub">Run SMC/ICT analysis automatically every 3 or 5 minutes on your watchlist. Signals and reports are saved to MongoDB.</p>
+            </div>
+            <span class="status-pill" id="auto-state-pill"><span class="status-dot"></span><span id="auto-state-text">Idle</span></span>
+          </div>
+          <div class="adv-grid">
+            <div class="adv-card">
+              <h3>Schedule</h3>
+              <label class="switch-row">
+                <span><strong>Enable auto-run</strong><small>Allow the scheduler to analyze your watchlist</small></span>
+                <span class="switch"><input type="checkbox" id="auto-enabled" /><span class="slider"></span></span>
+              </label>
+              <div class="field adv-field">
+                <span>Run interval</span>
+                <select id="auto-interval" class="adv-select">
+                  <option value="3">Every 3 minutes</option>
+                  <option value="5">Every 5 minutes</option>
+                </select>
+              </div>
+              <div class="adv-actions">
+                <button class="btn btn-primary" id="save-auto-btn" onclick="saveAllSettings()">Save Schedule</button>
+                <button class="btn btn-ghost" id="run-now-btn" onclick="runSchedulerNow()">Run Now</button>
+              </div>
+              <div class="adv-note" id="auto-state-info">Loading scheduler state...</div>
+            </div>
+            <div class="adv-card">
+              <h3>Watchlist <span class="muted" id="watch-count"></span></h3>
+              <div class="watch-add">
+                <input id="watch-symbol" type="text" maxlength="20" placeholder="Add symbol, e.g. EURUSD" />
+                <button class="btn btn-ghost" onclick="addWatchSymbol()">Add</button>
+              </div>
+              <div class="watch-list" id="watch-list"></div>
+              <p class="adv-note">Maximum symbols per cycle is set by <code>MAX_AUTO_SYMBOLS</code> (default 5).</p>
+            </div>
+          </div>
+        </section>
+        <section class="panel adv-info">
+          <h3>How scheduling works</h3>
+          <p>On Vercel, a one-minute cron calls <code>/api/cron/tick</code>. The engine checks your 3/5 minute interval before running, so no external timer is needed. Set <code>CRON_SECRET</code> in Vercel environment variables to secure the endpoint. Locally, the built-in loop checks every 20 seconds.</p>
+          <p>Each cycle fetches D1, H4, H1, M15, M5, M3, M5 and M3 candles (M3 is aggregated from 1min data), runs the SMC/ICT analysis with an independent verification pass, saves the report in MongoDB, creates a trackable signal, and sends a Telegram alert when enabled.</p>
+        </section>
+      </div>
+
+      <!-- PERFORMANCE VIEW -->
+      <div id="view-performance" class="view" style="display:none;">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Signal Performance</h2>
+              <p class="panel-sub">Track every auto and manual signal. Mark outcomes to build a verified performance ledger.</p>
+            </div>
+            <button class="btn btn-ghost" onclick="loadPerformance()">Refresh</button>
+          </div>
+          <div class="perf-cards" id="perf-cards"></div>
+          <div class="adv-grid">
+            <div class="adv-card"><h3>Signals by symbol</h3><div class="bars" id="perf-symbol-bars"></div></div>
+            <div class="adv-card"><h3>Breakdown</h3><div class="pill-groups" id="perf-breakdown"></div></div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-header"><div><h2>Signal Ledger</h2><p class="panel-sub">Set the result and realized R multiple for each signal.</p></div></div>
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead><tr><th>ID</th><th>Time</th><th>Symbol</th><th>Direction</th><th>Confidence</th><th>R:R</th><th>Status</th><th>Result</th><th></th></tr></thead>
+              <tbody id="perf-signals-body"><tr><td colspan="9" class="table-empty">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- NOTIFICATIONS VIEW -->
+      <div id="view-notifications" class="view" style="display:none;">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Notification Log</h2>
+              <p class="panel-sub">Every Telegram send attempt is recorded here. Configure the bot under Settings.</p>
+            </div>
+            <button class="btn btn-ghost" onclick="loadNotifications()">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead><tr><th>Time (UTC)</th><th>Symbol</th><th>Status</th><th>Detail</th><th>Message preview</th></tr></thead>
+              <tbody id="notifications-body"><tr><td colspan="5" class="table-empty">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- SETTINGS VIEW -->
+      <div id="view-settings" class="view" style="display:none;">
+        <section class="panel">
+          <div class="panel-header">
+            <div><h2>Database</h2><p class="panel-sub">Persistent cloud storage with MongoDB Atlas. Credentials stay on the server.</p></div>
+            <span class="status-pill" id="db-state-pill"><span class="status-dot"></span><span id="db-state-text">Checking...</span></span>
+          </div>
+          <div class="adv-card">
+            <div class="db-state-grid">
+              <div><span>Active backend</span><strong id="db-backend">-</strong></div>
+              <div><span>Connection</span><strong id="db-uri-masked">-</strong></div>
+              <div><span>Database</span><strong>banglaridestory</strong></div>
+            </div>
+            <div class="field adv-field">
+              <span>MongoDB SRV connection string</span>
+              <input id="db-uri-input" type="password" placeholder="mongodb+srv://user:password@cluster.xxxxx.mongodb.net/" autocomplete="off" />
+            </div>
+            <div class="adv-actions">
+              <button class="btn btn-primary" onclick="connectDatabase()">Connect &amp; Verify</button>
+              <button class="btn btn-ghost" onclick="clearDatabaseUri()">Use local SQLite</button>
+            </div>
+            <p class="adv-note" id="db-message">Set MONGODB_URI in Vercel for deployments; locally you can paste it here and it will be saved to a gitignored runtime file.</p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div><h2>Telegram Notifications</h2><p class="panel-sub">Send signal alerts to a chat or channel through your own Telegram bot.</p></div>
+            <span class="status-pill" id="telegram-state-pill"><span class="status-dot"></span><span id="telegram-state-text">Not configured</span></span>
+          </div>
+          <div class="adv-grid">
+            <div class="adv-card">
+              <label class="switch-row">
+                <span><strong>Enable notifications</strong><small>Send alerts for qualifying signals</small></span>
+                <span class="switch"><input type="checkbox" id="notify-enabled" /><span class="slider"></span></span>
+              </label>
+              <div class="field adv-field"><span>Bot token</span><input id="telegram-token" type="password" placeholder="Leave blank to keep saved token" autocomplete="off" /></div>
+              <div class="field adv-field"><span>Chat ID</span><input id="telegram-chat" type="text" placeholder="e.g. 123456789 or -1001234567890" autocomplete="off" /></div>
+              <div class="adv-actions">
+                <button class="btn btn-primary" onclick="saveAllSettings()">Save Settings</button>
+                <button class="btn btn-ghost" onclick="testTelegram()">Send Test</button>
+              </div>
+            </div>
+            <div class="adv-card">
+              <div class="field adv-field">
+                <span>Notify mode</span>
+                <select id="notify-mode" class="adv-select">
+                  <option value="signals">Actionable signals only</option>
+                  <option value="all">Every completed analysis</option>
+                </select>
+              </div>
+              <div class="field adv-field">
+                <span>Minimum confidence for alerts</span>
+                <select id="notify-confidence" class="adv-select">
+                  <option value="Low">Low and above</option>
+                  <option value="Medium">Medium and above</option>
+                  <option value="High">High only</option>
+                </select>
+              </div>
+              <p class="adv-note">Rejected or No Trade setups are never alerted. Create a bot with <strong>@BotFather</strong>, copy its token here, and add the bot to your chat. For a channel, use the channel's numeric ID and make the bot an admin.</p>
+              <p class="adv-note" id="settings-message"></p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel adv-info">
+          <h3>Analysis engine</h3>
+          <p>Timeframes: <strong>D1 · H4 · H1 · M15 · M5 · M3 · M5 · M3</strong>. M3 candles are built from 1-minute Twelve Data candles. Every report has a second-pass AI verification; rejected setups are forced to No Trade.</p>
+        </section>
+      </div>
+
       <!-- HISTORY VIEW -->
       <div id="view-history" class="view" style="display:none;">
         <section class="panel">
@@ -263,5 +449,6 @@
   </div>
 
   <script src="/static/app.js"></script>
+  <script src="/static/advanced.js"></script>
 </body>
 </html>
