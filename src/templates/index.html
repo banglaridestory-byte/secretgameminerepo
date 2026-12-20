@@ -271,7 +271,7 @@
         </section>
         <section class="panel adv-info">
           <h3>How scheduling works</h3>
-          <p>On Vercel, a one-minute cron calls <code>/api/cron/tick</code>. The engine checks your 3/5 minute interval before running, so no external timer is needed. Set <code>CRON_SECRET</code> in Vercel environment variables to secure the endpoint. Locally, the built-in loop checks every 20 seconds.</p>
+          <p>On Vercel Hobby, cron jobs can only run daily, so this dashboard polls <code>/api/scheduler/poll</code> once a minute while it is open. For unattended 3/5-minute runs, point any external scheduler (e.g. cron-job.org or GitHub Actions) at <code>/api/cron/tick</code> every minute with <code>Authorization: Bearer &lt;CRON_SECRET&gt;</code>. The engine checks your chosen interval before running. On Pro, you can re-add a one-minute Vercel Cron in <code>vercel.json</code>. Locally, a built-in loop checks every 20 seconds.</p>
           <p>Each cycle fetches D1, H4, H1, M15, M5, M3, M5 and M3 candles (M3 is aggregated from 1min data), runs the SMC/ICT analysis with an independent verification pass, saves the report in MongoDB, creates a trackable signal, and sends a Telegram alert when enabled.</p>
         </section>
       </div>

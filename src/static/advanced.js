@@ -388,7 +388,26 @@ async function loadNotifications() {
   }
 }
 
+let schedulerPollTimer = null;
+
+async function pollSchedulerOnce() {
+  try {
+    const res = await fetch("/api/scheduler/poll", { method: "POST" });
+    if (res.ok && (await res.json()).ran) loadSchedulerStatus();
+  } catch (err) {
+    // Offline or transient failure: the next tick will retry.
+  }
+}
+
+function startSchedulerPolling() {
+  if (schedulerPollTimer) return;
+  schedulerPollTimer = setInterval(() => {
+    if (!document.hidden) pollSchedulerOnce();
+  }, 60000);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadSettings();
   loadSchedulerStatus();
+  startSchedulerPolling();
 });

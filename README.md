@@ -7,7 +7,7 @@ FastAPI dashboard with login-protected analysis, **MongoDB Atlas persistence**, 
 - **Multi-timeframe analysis**: D1, H4, H1, M15, M5 and M3 OHLCV from Twelve Data. Twelve Data has no native `3min` interval, so M3 candles are aggregated from 1-minute candles in `src/twelve_data.py`.
 - **Two-pass AI review**: DeepSeek produces a structured SMC/ICT plan, then independently audits it. Rejected or unverifiable setups are forced to `No Trade`.
 - **MongoDB Atlas storage**: analyses, settings, watchlist, signals, notification log and scheduler state live in cloud collections (`analyses`, `settings`, `signals`, `notifications`, `state`, `counters`). Local runs fall back to SQLite when no URI is configured.
-- **Auto-run engine**: choose 3 or 5 minutes and a watchlist (up to `MAX_AUTO_SYMBOLS`). On Vercel, a one-minute cron calls `/api/cron/tick`; the engine enforces your chosen interval. Locally a built-in asyncio loop checks every 20 seconds.
+- **Auto-run engine**: choose 3 or 5 minutes and a watchlist (up to `MAX_AUTO_SYMBOLS`). The dashboard polls `/api/scheduler/poll` while open, or an external scheduler can call `/api/cron/tick`; the engine enforces your chosen interval. Locally a built-in asyncio loop checks every 20 seconds.
 - **Telegram notifications**: bot token, chat ID, enable switch, "all analyses" vs "actionable signals only", minimum confidence filter, and a test-message button. Rejected / No Trade setups are never alerted.
 - **Signal ledger & performance**: every actionable signal is saved with entry/SL/TP/R:R, then you can mark `win`, `loss` or `breakeven` with realized R. Dashboard shows win rate, cumulative R, average R and per-symbol breakdown.
 - **Professional UI**: Dashboard, Automation, Performance, Notifications, History and Settings views with persistent status indicators.
@@ -60,7 +60,18 @@ For local development you can instead paste the URI into **Settings → Database
 
 ### Scheduling notes
 
-`vercel.json` registers a cron every minute at `/api/cron/tick`. The engine compares the last run time with your 3/5-minute setting, so it will not analyze on every tick. Vercel Hobby plans only support daily cron jobs; a 1-minute cron requires a paid plan (or trigger the endpoint from an external scheduler such as cron-job.org with the `CRON_SECRET` bearer token). Each auto cycle uses several Twelve Data and DeepSeek calls, so watch your API quotas. `maxDuration` is 60 seconds.
+Vercel **Hobby** plans only support daily Cron Jobs, so `vercel.json` intentionally has no `crons` entry (a `* * * * *` schedule fails deployment). Two Hobby-compatible options remain:
+
+1. **Browser polling (built in):** while the dashboard is open, it calls the session-protected `/api/scheduler/poll` endpoint once a minute. The engine compares the last run time with your 3/5-minute setting before doing any work.
+2. **External scheduler (unattended):** call `POST /api/cron/tick` every minute from cron-job.org, GitHub Actions or similar with header `Authorization: Bearer <CRON_SECRET>`. The `api/cron/tick.py` function is deployed specifically for this path.
+
+On a Vercel **Pro** plan you can optionally restore native cron by adding this to `vercel.json`:
+
+```json
+"crons": [{ "path": "/api/cron/tick", "schedule": "* * * * *" }]
+```
+
+Each cycle uses several Twelve Data and DeepSeek calls, so watch your API quotas. `maxDuration` is 60 seconds.
 
 ## Local run
 
@@ -84,6 +95,7 @@ uvicorn src.main:app --reload
 | `GET|POST|DELETE /api/watchlist` | Manage auto-run symbols |
 | `GET /api/scheduler/status` | Current schedule state and last run |
 | `POST /api/scheduler/run-now` | Force an immediate cycle |
+| `POST /api/scheduler/poll` | Session-protected tick used by the dashboard |
 | `GET|POST /api/cron/tick` | Cron entrypoint (requires `CRON_SECRET`) |
 | `GET /api/signals`, `POST /api/signals/{id}/outcome` | Signal ledger and outcome tracking |
 | `GET /api/stats` | Performance metrics |

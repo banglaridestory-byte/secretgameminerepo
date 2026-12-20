@@ -35,10 +35,8 @@ if static_dir.exists():
 
 @app.on_event("startup")
 def on_startup() -> None:
-    try:
-        db.init_db()
-    except Exception as exc:
-        print(f"Storage initialization warning: {str(exc)[:300]}")
+    try: db.init_db()
+    except Exception as exc: print(f"Storage initialization warning: {str(exc)[:300]}")
     start_local_scheduler()
 
 
@@ -110,10 +108,8 @@ def _parse_analysis(analysis: dict[str, Any]) -> tuple[str, str, str, str, str]:
 @app.get("/api/health")
 def health():
     status = db.storage_status()
-    try:
-        scheduler = db.get_state("auto").get("status", "idle")
-    except Exception:
-        scheduler = "unavailable"
+    try: scheduler = db.get_state("auto").get("status", "idle")
+    except Exception: scheduler = "unavailable"
     return {"status": "ok", "provider": "twelve_data", "storage": status["backend"],
             "mongodb": (status.get("mongo") or {}).get("status", "not-configured"), "scheduler": scheduler}
 
@@ -433,6 +429,12 @@ async def api_scheduler_run_now(request: Request):
         payload = {}
     symbols = _clean_symbols(payload.get("symbols")) if payload.get("symbols") else None
     return await run_auto_cycle(force=True, symbols=symbols)
+
+
+@app.post("/api/scheduler/poll")
+async def api_scheduler_poll(request: Request):
+    require_user(request)
+    return await run_auto_cycle()
 
 
 def _cron_authorized(request: Request) -> bool:
